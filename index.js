@@ -12,6 +12,7 @@ class BullService {
     this.logger = logger;
     this.config = config;
     this.queueProcessors = {};
+    this.workers = new Map();
   }
 
   /**
@@ -110,9 +111,7 @@ class BullService {
       }
       // simple port format (see ioredis)
       else if (typeof(_queueConfig.redis) === 'number' && Number.isInteger(_queueConfig.redis)) {
-        queueConfig.redis.redis.host = '127.0.0.1';
-        queueConfig.redis.redis.port = ~~(_queueConfig.redis);
-        queueConfig.redis.redis.db = 0;
+        queueConfig.redis = {redis: {host: '127.0.0.1', port: _queueConfig.redis, db: 0}};
       }
       else {
         throw Error(`@backkit/bull: Bad queueConfig.redis config`);
@@ -359,6 +358,7 @@ class BullService {
    * Starts a queue processor by name
    */
   runWorker(name) {
+    if (this.workers.has(name)) return this;
     this.logger.info(`Starting queue ${name}...`);
     const queueConfig = this.getQueueConfig(name);
     const workerConfig = this.getWorkerConfig(name);
@@ -415,7 +415,7 @@ class BullService {
       this.logger.info(`Queue ${name}, job #${job.id} removed`);
     });
 
-    setInterval(() => {
+    const timer = setInterval(() => {
       queue
       .getJobCounts()
       .then((counts) => {
@@ -426,7 +426,9 @@ class BullService {
       })
     }, 30*1000);
 
-    queue.process(workerConfig.concurency, this.queueProcessors[name]);
+    queue.process(workerConfig.concurrency ?? workerConfig.concurency, this.queueProcessors[name])
+      .catch(error => this.logger.error(error.message));
+    this.workers.set(name, {queue, timer});
     return this;
   }
   
@@ -444,6 +446,14 @@ class BullService {
    *
    * @return {String}
    */
+  async stop() {
+    await Promise.all([...this.workers].map(async ([name, {queue, timer}]) => {
+      clearInterval(timer);
+      await queue.close();
+      this.workers.delete(name);
+    }));
+  }
+
   register() {
     return `${this.appdir}/res/bull/*.js`;
   }
