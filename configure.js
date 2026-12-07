@@ -17,11 +17,9 @@ autoconf('bull')
   for (let queueName in self.config) {
     arr.push({
       putFileOnce: `${self.serviceResourceDir}${path.sep}${queueName}.js`,
-      content: (`
-        module.exports = ({bull}) => bull.worker('${queueName}', (job) => {
-          return Promise.resolve(true);
-        });`,
-        { indent_size: 2 })
+      content: `module.exports = ({bull}) => {
+  bull.worker(${JSON.stringify(queueName)}, async () => true);
+};\n`
     });
   }
   return arr;
