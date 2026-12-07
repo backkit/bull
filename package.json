@@ -5,7 +5,8 @@
   "main": "index.js",
   "dependencies": {
     "@backkit/autoconf": "^0.1.1",
-    "bull": "^4.16.5"
+    "bull": "^4.16.5",
+    "bullmq": "^6.7.13"
   },
   "scripts": {
     "test": "node --test",
